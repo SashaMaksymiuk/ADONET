@@ -1,0 +1,95 @@
+﻿<?xml version="1.0" encoding="utf-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+             xmlns:models="clr-namespace:Lab_7.Models"
+             x:Class="Lab_7.MainPage"
+             Title="Лабораторна робота №7: .NET MAUI">
+
+    <Grid RowDefinitions="Auto, Auto, *" Padding="20" RowSpacing="15">
+
+        <!-- Шапка -->
+        <HorizontalStackLayout Grid.Row="0" Spacing="15" VerticalOptions="Center">
+            <Label Text="Резервування квитків (.NET MAUI + EF Core)" 
+                   FontSize="22" FontAttributes="Bold" VerticalOptions="Center" />
+            <Button Text="+ Новий квиток" Clicked="OnCreateClicked" 
+                    BackgroundColor="#0d6efd" TextColor="White" CornerRadius="6" />
+        </HorizontalStackLayout>
+
+        <!-- Форма створення / редагування -->
+        <Border Grid.Row="1" x:Name="FormPanel" IsVisible="False" 
+                Stroke="#0d6efd" StrokeThickness="1" Padding="15" BackgroundColor="#f8f9fa">
+            <Border.StrokeShape>
+                <RoundRectangle CornerRadius="8"/>
+            </Border.StrokeShape>
+            <VerticalStackLayout Spacing="10">
+                <Label x:Name="FormTitleLabel" Text="Нове бронювання" FontSize="16" FontAttributes="Bold" TextColor="#0d6efd"/>
+
+                <Grid ColumnDefinitions="*, *" RowDefinitions="Auto, Auto, Auto" ColumnSpacing="15" RowSpacing="10">
+                    <VerticalStackLayout Grid.Row="0" Grid.Column="0">
+                        <Label Text="Пасажир" FontSize="12"/>
+                        <Picker x:Name="PassengerPicker" ItemDisplayBinding="{Binding DisplayTitle}"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="0" Grid.Column="1">
+                        <Label Text="Поїзд та маршрут" FontSize="12"/>
+                        <Picker x:Name="TrainPicker" ItemDisplayBinding="{Binding DisplayTitle}"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="0">
+                        <Label Text="Тип вагона" FontSize="12"/>
+                        <Picker x:Name="CarriageTypePicker" ItemDisplayBinding="{Binding DisplayTitle}"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="1" Grid.Column="1">
+                        <Label Text="Номер вагона" FontSize="12"/>
+                        <Entry x:Name="CarriageNumberEntry" Keyboard="Numeric" Text="1"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="2" Grid.Column="0">
+                        <Label Text="Дата поїздки (РРРР-ММ-ДД)" FontSize="12"/>
+                        <Entry x:Name="DepartureDateEntry" Placeholder="2026-12-10"/>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Row="2" Grid.Column="1">
+                        <Label Text="Доплата за терміновість (грн)" FontSize="12"/>
+                        <Entry x:Name="UrgencyEntry" Keyboard="Numeric" Text="0"/>
+                    </VerticalStackLayout>
+                </Grid>
+
+                <HorizontalStackLayout Spacing="10" Margin="0,5,0,0">
+                    <Button Text="Зберегти" Clicked="OnSaveClicked" BackgroundColor="#198754" TextColor="White"/>
+                    <Button Text="Скасувати" Clicked="OnCancelClicked" BackgroundColor="#6c757d" TextColor="White"/>
+                </HorizontalStackLayout>
+            </VerticalStackLayout>
+        </Border>
+
+        <!-- Список квитків -->
+        <CollectionView Grid.Row="2" x:Name="TicketsCollectionView">
+            <CollectionView.ItemTemplate>
+                <DataTemplate x:DataType="models:Ticket">
+                    <Border Stroke="#dee2e6" StrokeThickness="1" Padding="15" Margin="0,0,0,10" BackgroundColor="White">
+                        <Border.StrokeShape>
+                            <RoundRectangle CornerRadius="8"/>
+                        </Border.StrokeShape>
+                        <Grid ColumnDefinitions="*, Auto" ColumnSpacing="15">
+                            <VerticalStackLayout Grid.Column="0" Spacing="4">
+                                <Label Text="{Binding HeaderText}" FontSize="16" FontAttributes="Bold" TextColor="#212529"/>
+                                <Label Text="{Binding RouteText}" FontSize="14" TextColor="#0d6efd"/>
+                                <Label Text="{Binding DetailsText}" FontSize="13" TextColor="#495057"/>
+                                <Label Text="{Binding CostText}" FontSize="14" FontAttributes="Bold" TextColor="#198754"/>
+                            </VerticalStackLayout>
+
+                            <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                                <Button Text="Редагувати" Clicked="OnEditClicked" CommandParameter="{Binding .}"
+                                        BackgroundColor="#ffc107" TextColor="Black" FontSize="12"/>
+                                <Button Text="Видалити" Clicked="OnDeleteClicked" CommandParameter="{Binding .}"
+                                        BackgroundColor="#dc3545" TextColor="White" FontSize="12"/>
+                            </HorizontalStackLayout>
+                        </Grid>
+                    </Border>
+                </DataTemplate>
+            </CollectionView.ItemTemplate>
+        </CollectionView>
+
+    </Grid>
+</ContentPage>
