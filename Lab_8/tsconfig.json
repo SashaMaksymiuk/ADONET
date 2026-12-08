@@ -1,0 +1,12 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "es2022",
+    "outDir": "./wwwroot/js",
+    "rootDir": "./ClientApp",
+    "strict": true,
+    "noImplicitAny": true,
+    "removeComments": true
+  },
+  "include": ["ClientApp/**/*"]
+}
