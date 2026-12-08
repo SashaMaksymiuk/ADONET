@@ -1,0 +1,221 @@
+@page "/tickets"
+@rendermode InteractiveServer
+@using Microsoft.EntityFrameworkCore
+@using Lab_5.Models
+@inject IDbContextFactory<AppDbContext> DbFactory
+
+<PageTitle>Квитки (Blazor)</PageTitle>
+
+<div class="d-flex justify-content-between align-items-center mb-3">
+    <h2>Резервування квитків (Лабораторна робота №5: Blazor)</h2>
+    <button class="btn btn-primary" @onclick="StartCreate">+ Забронювати новий квиток</button>
+</div>
+
+@if (isFormVisible)
+{
+    <div class="card mb-4 border-primary">
+        <div class="card-header bg-primary text-white">
+            @(editingTicket.Id == 0 ? "Оформлення нового квитка" : $"Редагування квитка №{editingTicket.Id}")
+        </div>
+        <div class="card-body">
+            <EditForm Model="editingTicket" OnValidSubmit="SaveTicket">
+                <DataAnnotationsValidator />
+                <ValidationSummary class="text-danger" />
+
+                <div class="row g-3">
+                    <div class="col-md-6">
+                        <label class="form-label">Пасажир</label>
+                        <InputSelect class="form-select" @bind-Value="editingTicket.PassengerId">
+                            <option value="0">-- Оберіть пасажира --</option>
+                            @foreach (var p in passengers)
+                            {
+                                <option value="@p.Id">@p.FullName (@p.Phone)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-6">
+                        <label class="form-label">Поїзд та маршрут</label>
+                        <InputSelect class="form-select" @bind-Value="editingTicket.TrainId">
+                            <option value="0">-- Оберіть поїзд --</option>
+                            @foreach (var tr in trains)
+                            {
+                                <option value="@tr.Id">№@tr.TrainNumber (@tr.TrainType) -> @tr.Destination?.Name</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Номер вагона</label>
+                        <InputNumber class="form-control" @bind-Value="editingTicket.CarriageNumber" />
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Тип вагона</label>
+                        <InputSelect class="form-select" @bind-Value="editingTicket.CarriageTypeId">
+                            <option value="0">-- Тип вагона --</option>
+                            @foreach (var ct in carriageTypes)
+                            {
+                                <option value="@ct.Id">@ct.TypeName (+@ct.Surcharge.ToString("F2") грн)</option>
+                            }
+                        </InputSelect>
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Дата поїздки</label>
+                        <InputText class="form-control" type="date" @bind-Value="editingTicket.DepartureDate" />
+                    </div>
+
+                    <div class="col-md-3">
+                        <label class="form-label">Доплата за терміновість (грн)</label>
+                        <InputNumber class="form-control" @bind-Value="editingTicket.UrgencySurcharge" />
+                    </div>
+                </div>
+
+                <div class="mt-3">
+                    <button type="submit" class="btn btn-success me-2">Зберегти</button>
+                    <button type="button" class="btn btn-secondary" @onclick="CancelForm">Скасувати</button>
+                </div>
+            </EditForm>
+        </div>
+    </div>
+}
+
+<table class="table table-bordered table-striped align-middle">
+    <thead class="table-dark">
+        <tr>
+            <th>№</th>
+            <th>Пасажир / Телефон</th>
+            <th>Поїзд / Маршрут</th>
+            <th>Вагон / Тип</th>
+            <th>Дата / Час</th>
+            <th>Тариф / Доплати</th>
+            <th>Разом</th>
+            <th class="text-center">Дії</th>
+        </tr>
+    </thead>
+    <tbody>
+        @foreach (var item in tickets)
+        {
+            <tr>
+                <td><strong>@item.Id</strong></td>
+                <td>
+                    <strong>@item.Passenger?.FullName</strong><br />
+                    <small class="text-muted">@item.Passenger?.Phone</small>
+                </td>
+                <td>
+                    №@item.Train?.TrainNumber (@item.Train?.TrainType)<br />
+                    <span class="badge bg-secondary">до @item.Train?.Destination?.Name</span>
+                </td>
+                <td>№@item.CarriageNumber (@item.CarriageType?.TypeName)</td>
+                <td>
+                    @item.DepartureDate<br />
+                    <small>@item.Train?.DepartureTime — @item.Train?.ArrivalTime</small>
+                </td>
+                <td>
+                    <small>База: @item.Train?.Destination?.BaseFare.ToString("F2")</small><br />
+                    <small>Вагон: +@item.CarriageType?.Surcharge.ToString("F2") | Терм.: +@item.UrgencySurcharge.ToString("F2")</small>
+                </td>
+                <td><strong>@item.TotalCost.ToString("F2") грн</strong></td>
+                <td class="text-center">
+                    <button class="btn btn-sm btn-outline-warning me-1" @onclick="() => StartEdit(item)">Редагувати</button>
+                    <button class="btn btn-sm btn-outline-danger" @onclick="() => DeleteTicket(item.Id)">Видалити</button>
+                </td>
+            </tr>
+        }
+    </tbody>
+</table>
+
+@code {
+    private List<Ticket> tickets = new();
+    private List<Passenger> passengers = new();
+    private List<Train> trains = new();
+    private List<CarriageType> carriageTypes = new();
+
+    private bool isFormVisible = false;
+    private Ticket editingTicket = new();
+
+    protected override async Task OnInitializedAsync()
+    {
+        await LoadDataAsync();
+    }
+
+    private async Task LoadDataAsync()
+    {
+        using var db = DbFactory.CreateDbContext();
+        tickets = await db.Tickets
+            .Include(t => t.Passenger)
+            .Include(t => t.CarriageType)
+            .Include(t => t.Train)
+                .ThenInclude(tr => tr!.Destination)
+            .OrderBy(t => t.Id)
+            .ToListAsync();
+
+        passengers = await db.Passengers.ToListAsync();
+        trains = await db.Trains.Include(t => t.Destination).ToListAsync();
+        carriageTypes = await db.CarriageTypes.ToListAsync();
+    }
+
+    private void StartCreate()
+    {
+        editingTicket = new Ticket
+        {
+            PassengerId = passengers.FirstOrDefault()?.Id ?? 0,
+            TrainId = trains.FirstOrDefault()?.Id ?? 0,
+            CarriageTypeId = carriageTypes.FirstOrDefault()?.Id ?? 0,
+            CarriageNumber = 1,
+            DepartureDate = DateTime.Now.ToString("yyyy-MM-dd")
+        };
+        isFormVisible = true;
+    }
+
+    private void StartEdit(Ticket ticket)
+    {
+        editingTicket = new Ticket
+        {
+            Id = ticket.Id,
+            PassengerId = ticket.PassengerId,
+            TrainId = ticket.TrainId,
+            CarriageNumber = ticket.CarriageNumber,
+            CarriageTypeId = ticket.CarriageTypeId,
+            DepartureDate = ticket.DepartureDate,
+            UrgencySurcharge = ticket.UrgencySurcharge
+        };
+        isFormVisible = true;
+    }
+
+    private void CancelForm()
+    {
+        isFormVisible = false;
+        editingTicket = new();
+    }
+
+    private async Task SaveTicket()
+    {
+        using var db = DbFactory.CreateDbContext();
+        if (editingTicket.Id == 0)
+        {
+            db.Tickets.Add(editingTicket);
+        }
+        else
+        {
+            db.Tickets.Update(editingTicket);
+        }
+
+        await db.SaveChangesAsync();
+        isFormVisible = false;
+        await LoadDataAsync();
+    }
+
+    private async Task DeleteTicket(int id)
+    {
+        using var db = DbFactory.CreateDbContext();
+        var item = await db.Tickets.FindAsync(id);
+        if (item != null)
+        {
+            db.Tickets.Remove(item);
+            await db.SaveChangesAsync();
+            await LoadDataAsync();
+        }
+    }
+}
